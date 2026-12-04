@@ -308,6 +308,25 @@
   /* ---------- Shared: line-by-line text reveal ---------- */
   // Split a paragraph into its rendered lines, each wrapped in a mask so it can rise into view.
   // Lines are measured from the real layout, so wrapping is identical to the plain text.
+  /* Wait until the real fonts are actually in use, not merely until the browser says it has
+     finished loading things.
+
+     document.fonts.ready is enough in Chrome, but some browsers resolve it before a face the
+     page has not painted yet has arrived. The lines then get measured against fallback
+     metrics, and the text re-wraps the moment the real font lands. Naming each face makes
+     the browser fetch it and tells us when it is genuinely ready. */
+  function fontsSettled() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    const faces = [
+      '400 1em "PP Neue Montreal"',
+      '500 1em "PP Neue Montreal"',
+      '400 1em "Hedvig Letters Serif"',
+    ];
+    return Promise.all(faces.map((f) => document.fonts.load(f).catch(() => {})))
+      .then(() => document.fonts.ready)
+      .catch(() => {});
+  }
+
   /* Split a paragraph into one block per rendered line, for the masked line reveal.
 
      The line breaks are measured with a Range over the real text node, not by wrapping each
@@ -624,7 +643,7 @@
     const text = built.querySelector('.project-text');
     if (text) {
       rollify(text.querySelectorAll('.roll-target'));
-      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => revealProjectText(text));
+      fontsSettled().then(() => revealProjectText(text));
     }
     // Next-project navigation on a standalone page (with browser back/forward)
     let staticPageEl = built;
@@ -758,7 +777,7 @@
        the lines actually break — doing it earlier would break them against a fallback face. */
     const lineBlocks = [...document.querySelectorAll('[data-reveal="lines"]')];
     if (lineBlocks.length && typeof gsap !== 'undefined') {
-      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+      fontsSettled().then(() => {
         lineBlocks.forEach((block) => {
           const spans = [...block.querySelectorAll('h1, h2, h3, p')].flatMap(splitLines);
           if (!spans.length) return;
@@ -986,7 +1005,7 @@
     const linkItems = gsap.utils.toArray('.about__links li');
 
     html.classList.add('is-loading');
-    const ready = document.fonts ? document.fonts.ready : Promise.resolve();
+    const ready = fontsSettled();
     ready.then(() => {
       if (reduceMotion) { html.classList.remove('is-loading'); html.classList.add('intro-done'); return; }
 
@@ -1054,7 +1073,7 @@
     const leads = [...document.querySelectorAll('.page-intro__text')];
 
     html.classList.add('is-loading');
-    const ready = document.fonts ? document.fonts.ready : Promise.resolve();
+    const ready = fontsSettled();
     ready.then(() => {
       if (reduceMotion || typeof gsap === 'undefined') {
         html.classList.remove('is-loading'); html.classList.add('intro-done');
@@ -1624,7 +1643,7 @@
   }
 
   // Wait for fonts so measured card positions are final
-  const ready = document.fonts ? document.fonts.ready : Promise.resolve();
+  const ready = fontsSettled();
   ready.then(runIntro);
 
   /* ---------- Card → project page transition (and back) ---------- */
