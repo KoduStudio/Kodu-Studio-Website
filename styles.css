@@ -423,7 +423,16 @@ html.lenis, html.lenis body { height: auto; }
 .about .line > span,
 .page-intro .line > span,
 .project-text .line > span,
-[data-reveal="lines"] .line > span { display: block; }
+[data-reveal="lines"] .line > span {
+  display: block;
+  /* The split lines are the browser's own line breaks, measured off the whole paragraph.
+     Re-laid out one line per block, the same words can shape up to ~2px wider — enough
+     that a line sitting right on the edge wraps again inside its mask, which showed as
+     an extra line for the two seconds the intro ran, then snapped back when the plain
+     text went in. nowrap holds each line as the one line it was measured to be; the
+     couple of pixels run under the mask's own overflow and never reach the eye. */
+  white-space: nowrap;
+}
 
 /* Each mask pads for its descenders and cancels that padding with a negative bottom margin.
    On an ordinary block the LAST of those margins collapses out to the parent instead of
