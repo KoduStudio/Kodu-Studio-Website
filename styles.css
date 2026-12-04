@@ -425,6 +425,17 @@ html.lenis, html.lenis body { height: auto; }
 .project-text .line > span,
 [data-reveal="lines"] .line > span { display: block; }
 
+/* Each mask pads for its descenders and cancels that padding with a negative bottom margin.
+   On an ordinary block the LAST of those margins collapses out to the parent instead of
+   shortening it, so split text sits ~0.08em taller than the same text unsplit — and the
+   page jolted when main.js put the plain text back at the end. flow-root keeps that margin
+   inside, so split and unsplit are both exactly n x line-height. */
+.about :has(> .line),
+.page-intro :has(> .line),
+.project-text :has(> .line),
+[data-reveal="lines"] :has(> .line),
+[data-reveal="lines"]:has(> .line) { display: flow-root; }
+
 /* Pre-animation: hide until JS is ready (JS removes this) */
 .is-loading .about__portrait,
 .is-loading .about__eyebrow,
@@ -618,6 +629,7 @@ html.lenis, html.lenis body { height: auto; }
 /* Pre-animation state: hide until JS positions the cards (JS removes this) */
 .is-loading .brand > *,
 .is-loading .nav > *,
+.is-loading .page-intro__text,
 .is-loading .project-card { opacity: 0; }
 
 /* Homepage only: cards start below the viewport during the intro — stop that creating a scrollbar */

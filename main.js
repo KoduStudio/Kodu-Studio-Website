@@ -13,6 +13,10 @@
   // ===================================================================================================
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // The head script hid the page before the first paint and armed a failsafe in case this
+  // file never loaded. It did, so stand that down; every branch below unhides in its own time.
+  if (window.__koduReveal) { clearTimeout(window.__koduReveal); window.__koduReveal = null; }
+
   /* Lucide icon markup (24px grid, 2 stroke, round caps and joins) from its paths */
   const lucide = (paths, cls) =>
     '<svg ' + (cls ? 'class="' + cls + '" ' : '') +
@@ -304,28 +308,40 @@
   /* ---------- Shared: line-by-line text reveal ---------- */
   // Split a paragraph into its rendered lines, each wrapped in a mask so it can rise into view.
   // Lines are measured from the real layout, so wrapping is identical to the plain text.
+  /* Split a paragraph into one block per rendered line, for the masked line reveal.
+
+     The line breaks are measured with a Range over the real text node, not by wrapping each
+     word in its own span. A run of spans measures a hair differently from one continuous
+     text node, so a line the probes thought fitted could be fractionally too wide once
+     reassembled — and it then re-wrapped inside its own mask. That is what made the text
+     gain a line while the animation played and lose it again at the end. */
   function splitLines(el) {
     const text = el.textContent.trim().replace(/\s+/g, ' ');
     el.dataset.text = text;
-    el.textContent = '';
-    const probes = text.split(' ').map((w) => {
-      const s = document.createElement('span');
-      s.textContent = w + ' ';
-      el.appendChild(s);
-      return s;
-    });
+    el.textContent = text;                 // measured exactly as the browser will draw it
+    const node = el.firstChild;
+    if (!node) return [];
+
     const lines = [];
+    const range = document.createRange();
     let top = null;
-    probes.forEach((p) => {
-      if (p.offsetTop !== top) { top = p.offsetTop; lines.push([]); }
-      lines[lines.length - 1].push(p.textContent);
+    let at = 0;
+    text.split(' ').forEach((word) => {
+      range.setStart(node, at);
+      range.setEnd(node, at + word.length);
+      const rect = range.getClientRects()[0] || range.getBoundingClientRect();
+      // A new line box starts wherever a word's top jumps; 1px of slack absorbs rounding.
+      if (top === null || Math.abs(rect.top - top) > 1) { top = rect.top; lines.push([]); }
+      lines[lines.length - 1].push(word);
+      at += word.length + 1;
     });
+
     el.textContent = '';
-    return lines.map((wordsInLine) => {
+    return lines.map((words) => {
       const mask = document.createElement('span');
       mask.className = 'line';
       const inner = document.createElement('span');
-      inner.textContent = wordsInLine.join('').trimEnd();
+      inner.textContent = words.join(' ');
       mask.appendChild(inner);
       el.appendChild(mask);
       return inner;
@@ -602,6 +618,9 @@
     staticPage.replaceWith(built);
     if (PROJECTS[slug]) document.title = PROJECTS[slug].name + ' — Kodu Studio';
     html.classList.add('intro-done');
+    // This branch returns before the scroll-reveal observer is set up, so the classes the
+    // head script added have to come off here or the page would never show.
+    html.classList.remove('is-loading', 'reveal-ready');
     const text = built.querySelector('.project-text');
     if (text) {
       rollify(text.querySelectorAll('.roll-target'));
@@ -672,6 +691,11 @@
      observer is backed by a sweep that reveals anything already on screen: if the observer
      never fires, the worst case is no animation rather than an invisible page. */
   const revealItems = [...document.querySelectorAll('[data-reveal]')];
+  // Without the observer nothing would ever add .is-in, so the head script's class has to
+  // come back off: better no animation than a page that stays blank.
+  if (!(revealItems.length && !reduceMotion && 'IntersectionObserver' in window)) {
+    html.classList.remove('reveal-ready');
+  }
   if (revealItems.length && !reduceMotion && 'IntersectionObserver' in window) {
     html.classList.add('reveal-ready');
     const pending = new Set(revealItems);
@@ -1082,6 +1106,7 @@
     const TILES = window.KODU_PLAYGROUND || [];
 
     if (field && TILES.length) {
+      html.classList.remove('is-loading');     // playIntro below does the hiding from here
       lockScroll('playground');
 
       // Taken from the reference: a constant 4.44 columns across the viewport at any size,

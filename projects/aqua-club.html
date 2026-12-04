@@ -19,11 +19,20 @@
   <meta name="twitter:image" content="https://www.kodustudio.com/images/aqua-club/01-jetskidock-3000.jpg">
   <script>
     (function () {
+      var h = document.documentElement;
       try {
         var saved = localStorage.getItem('theme');
         var theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.setAttribute('data-theme', theme);
+        h.setAttribute('data-theme', theme);
       } catch (e) {}
+      /* Hide what the intro animates BEFORE the first paint. main.js adds these classes too,
+         but it runs after the browser has already drawn the page, so every load flashed the
+         finished article for a few frames first. The timer is the safety net: if main.js
+         never arrives, nothing stays hidden. main.js stands it down as soon as it starts. */
+      h.classList.add('is-loading', 'reveal-ready');
+      window.__koduReveal = setTimeout(function () {
+        h.classList.remove('is-loading', 'reveal-ready');
+      }, 3000);
     })();
   </script>
   <link rel="preload" href="../fonts/PPNeueMontreal-Medium.woff2" as="font" type="font/woff2" crossorigin>
